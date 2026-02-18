@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if connection %}Editar{% else %}Nova{% endif %} Conexão{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <h1>{% if connection %}Editar Conexão{% else %}Nova Conexão{% endif %}</h1>
+
+            <form method="post" class="mt-4">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label class="form-label">{{ form.name.label }}</label>
+                    {{ form.name }}
+                    {% if form.name.errors %}
+                        <small class="text-danger d-block">{{ form.name.errors }}</small>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">{{ form.db_type.label }}</label>
+                    {{ form.db_type }}
+                    {% if form.db_type.errors %}
+                        <small class="text-danger d-block">{{ form.db_type.errors }}</small>
+                    {% endif %}
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">{{ form.host.label }}</label>
+                            {{ form.host }}
+                            {% if form.host.errors %}
+                                <small class="text-danger d-block">{{ form.host.errors }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">{{ form.port.label }}</label>
+                            {{ form.port }}
+                            {% if form.port.errors %}
+                                <small class="text-danger d-block">{{ form.port.errors }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">{{ form.database.label }}</label>
+                    {{ form.database }}
+                    {% if form.database.errors %}
+                        <small class="text-danger d-block">{{ form.database.errors }}</small>
+                    {% endif %}
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">{{ form.username.label }}</label>
+                            {{ form.username }}
+                            {% if form.username.errors %}
+                                <small class="text-danger d-block">{{ form.username.errors }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">{{ form.password.label }}</label>
+                            {{ form.password }}
+                            {% if form.password.errors %}
+                                <small class="text-danger d-block">{{ form.password.errors }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alertas de teste -->
+                <div id="test-success-alert" class="alert alert-success d-none" role="alert">
+                    <strong>✓ Sucesso!</strong> Conexão testada com sucesso. Agora você pode salvar.
+                </div>
+                <div id="test-error-alert" class="alert alert-danger d-none" role="alert">
+                    <strong>✗ Erro!</strong> <span id="error-message"></span>
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+                    <button type="button" id="test-btn" class="btn btn-info">
+                        <span id="test-spinner" class="spinner-border spinner-border-sm d-none me-2" role="status" aria-hidden="true"></span>
+                        🔌 Testar Conexão
+                    </button>
+                    <button type="submit" id="save-btn" class="btn btn-primary" disabled>Salvar Conexão</button>
+                    <a href="{% url 'connections:connections_list' %}" class="btn btn-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const testBtn = document.getElementById('test-btn');
+    const saveBtn = document.getElementById('save-btn');
+    const successAlert = document.getElementById('test-success-alert');
+    const errorAlert = document.getElementById('test-error-alert');
+    const errorMessage = document.getElementById('error-message');
+    const testSpinner = document.getElementById('test-spinner');
+    
+    testBtn.addEventListener('click', async function(e) {
+        e.preventDefault();
+        
+        // Obter valores do formulário
+        const dbType = document.querySelector('select[name="db_type"]').value;
+        const host = document.querySelector('input[name="host"]').value;
+        const port = document.querySelector('input[name="port"]').value;
+        const database = document.querySelector('input[name="database"]').value;
+        const username = document.querySelector('input[name="username"]').value;
+        const password = document.querySelector('input[name="password"]').value;
+        
+        // Validar se os campos obrigatórios estão preenchidos
+        if (!dbType || !database) {
+            errorMessage.textContent = 'Preencha pelo menos o tipo de banco e o nome do banco.';
+            errorAlert.classList.remove('d-none');
+            successAlert.classList.add('d-none');
+            return;
+        }
+        
+        // Mostrar spinner
+        testSpinner.classList.remove('d-none');
+        testBtn.disabled = true;
+        
+        try {
+            const response = await fetch('{% url "connections:test_connection" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                },
+                body: JSON.stringify({
+                    db_type: dbType,
+                    host: host,
+                    port: port,
+                    database: database,
+                    username: username,
+                    password: password,
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok && data.success) {
+                // Sucesso
+                successAlert.classList.remove('d-none');
+                errorAlert.classList.add('d-none');
+                saveBtn.disabled = false;
+                testBtn.classList.add('btn-success');
+                testBtn.classList.remove('btn-info');
+                testBtn.textContent = '✓ Conexão Validada';
+            } else {
+                // Erro
+                errorMessage.textContent = data.error || 'Erro ao conectar ao banco de dados.';
+                errorAlert.classList.remove('d-none');
+                successAlert.classList.add('d-none');
+                saveBtn.disabled = true;
+                testBtn.classList.remove('btn-success');
+                testBtn.classList.add('btn-info');
+                testBtn.textContent = '🔌 Testar Conexão';
+            }
+        } catch (error) {
+            errorMessage.textContent = 'Erro na requisição: ' + error.message;
+            errorAlert.classList.remove('d-none');
+            successAlert.classList.add('d-none');
+            saveBtn.disabled = true;
+        } finally {
+            testSpinner.classList.add('d-none');
+            testBtn.disabled = false;
+        }
+    });
+});
+</script>
+
+{% endblock %}

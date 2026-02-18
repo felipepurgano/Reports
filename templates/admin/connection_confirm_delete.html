@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}Confirmação de Deleção{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-6 offset-md-3">
+            <div class="card border-danger">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="mb-0">⚠️ Confirmar Deleção</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">Tem certeza que deseja deletar a seguinte conexão?</p>
+                    
+                    <div class="alert alert-warning">
+                        <strong>{{ connection.name }}</strong>
+                        <br>
+                        <small class="text-muted">
+                            Tipo: {{ connection.get_db_type_display }}<br>
+                            Banco: {{ connection.database }}
+                        </small>
+                    </div>
+                    
+                    <p class="text-danger">
+                        <strong>⚠️ Esta ação não pode ser desfeita!</strong>
+                    </p>
+                    
+                    <p class="text-muted">
+                        Todos os relatórios associados a esta conexão também serão afetados.
+                    </p>
+
+                    <form method="post" class="mt-4">
+                        {% csrf_token %}
+                        <div class="d-flex gap-3">
+                            <button type="submit" class="btn btn-danger">
+                                🗑️ Sim, deletar
+                            </button>
+                            <a href="{% url 'connections:connections_list' %}" class="btn btn-secondary">
+                                Cancelar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} - Sistema de Relatórios{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ page_title }}</h1>
+        {% if action == 'create' %}
+            <p class="subtxt">Preencha os dados para criar um novo usuário</p>
+        {% else %}
+            <p class="subtxt">Edite os dados do usuário</p>
+        {% endif %}
+    </div>
+    <a href="{% url 'auth:users_list' %}" class="btn btn-secondary">
+        <i class="bi bi-arrow-left"></i> Voltar
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    {% if action == 'create' %}
+                        <i class="bi bi-person-plus"></i> Novo Usuário
+                    {% else %}
+                        <i class="bi bi-pencil"></i> Editar Usuário
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body" style="padding: 2rem;">
+                <form method="POST" class="needs-validation">
+                    {% csrf_token %}
+                    
+                    <!-- Dados Pessoais -->
+                    <div class="mb-3">
+                        <label class="form-label">Nome de Usuário</label>
+                        {% if action == 'create' %}
+                            {{ form.username }}
+                        {% else %}
+                            <input type="text" class="form-control" value="{{ user.username }}" disabled>
+                        {% endif %}
+                        {% if form.username.errors %}
+                            <small class="text-danger d-block mt-1">{{ form.username.errors.0 }}</small>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Primeiro Nome</label>
+                                {{ form.first_name }}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Sobrenome</label>
+                                {{ form.last_name }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">E-mail</label>
+                        {{ form.email }}
+                    </div>
+                    
+                    {% if action == 'create' %}
+                        <div class="mb-3">
+                            <label class="form-label">Senha</label>
+                            <input type="password" class="form-control" name="password" placeholder="Digite a senha" required>
+                        </div>
+                    {% endif %}
+                    
+                    <!-- Cargo e Status -->
+                    <hr>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Cargo/Role</label>
+                                {{ form.role }}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Status</label>
+                                <div class="form-check">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                        Usuário Ativo
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Permissões -->
+                    <hr>
+                    
+                    <div class="mb-4">
+                        <label class="form-label d-block mb-3">
+                            <i class="bi bi-shield-check"></i> Permissões
+                        </label>
+                        <div>
+                            {% for permission in form.permissions.field.queryset %}
+                                <div class="form-check mb-3">
+                                    <input 
+                                        class="form-check-input" 
+                                        type="checkbox" 
+                                        name="permissions" 
+                                        value="{{ permission.id }}" 
+                                        id="perm_{{ permission.id }}"
+                                        {% if permission.id in form.permissions.value %}checked{% endif %}
+                                    >
+                                    <label class="form-check-label" for="perm_{{ permission.id }}">
+                                        <strong>{{ permission.name }}</strong>
+                                        {% if permission.description %}
+                                            <br>
+                                            <small class="text-muted">{{ permission.description }}</small>
+                                        {% endif %}
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- Botões -->
+                    <hr>
+                    
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i>
+                            {% if action == 'create' %}
+                                Criar Usuário
+                            {% else %}
+                                Salvar Alterações
+                            {% endif %}
+                        </button>
+                        <a href="{% url 'auth:users_list' %}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancelar
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Sidebar com Informações -->
+    <div class="col-lg-4">
+        <div class="card bg-light">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-info-circle"></i> Informações</h6>
+            </div>
+            <div class="card-body">
+                <h6>Sobre Permissões:</h6>
+                <ul class="small text-muted ps-3">
+                    <li><strong>Criar SELECTs:</strong> Permite criar e editar consultas SQL</li>
+                    <li><strong>Visualizar e Baixar:</strong> Permite acessar e exportar relatórios</li>
+                    <li><strong>Alterar Extensões:</strong> Permite mudar formatos de exportação</li>
+                    <li><strong>Gerenciar Conexões:</strong> Permite adicionar e testar conexões</li>
+                    <li><strong>Gerenciar Usuários:</strong> Permite criar e editar usuários</li>
+                    <li><strong>Deletar Relatórios:</strong> Permite remover relatórios</li>
+                </ul>
+                
+                <hr>
+                
+                <h6>Sobre Cargos:</h6>
+                <div class="small text-muted">
+                    <p><strong>ADMIN:</strong> Acesso total ao sistema</p>
+                    <p><strong>TI:</strong> Gerencia usuários, conexões e relatórios</p>
+                    <p><strong>USUARIO:</strong> Acesso limitado aos relatórios</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

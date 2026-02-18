@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Sistema de Relatórios{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1>Dashboard</h1>
+            <p class="text-muted">Bem-vindo ao Sistema de Relatórios</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Total de Relatórios</h5>
+                    <p class="card-text display-4">{{ total_reports }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if recent_reports %}
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <h3>Relatórios Recentes</h3>
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Conexão</th>
+                        <th>Formato</th>
+                        <th>Data Criação</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in recent_reports %}
+                    <tr>
+                        <td>{{ report.name }}</td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                {% if report.connection.db_type == 'mysql' %}
+                                    <span class="badge bg-warning">MySQL</span>
+                                {% elif report.connection.db_type == 'postgres' %}
+                                    <span class="badge bg-primary">PostgreSQL</span>
+                                {% elif report.connection.db_type == 'sqlite' %}
+                                    <span class="badge bg-info">SQLite</span>
+                                {% elif report.connection.db_type == 'sqlserver' %}
+                                    <span class="badge bg-danger">SQL Server</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>{{ report.get_output_format_display }}</td>
+                        <td>{{ report.created_at|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            <a href="{% url 'reports:view' report.pk %}" class="btn btn-sm btn-info">Visualizar</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

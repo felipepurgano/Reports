@@ -1,0 +1,391 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} - Sistema de Relatórios{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="bi bi-file-text"></i> {{ page_title }}</h1>
+        <p class="subtxt">Visualize e exporte todo o histórico de ações realizadas no sistema</p>
+    </div>
+    <a href="{% url 'auth:export_audit_logs' %}{% if current_action_filter %}?action={{ current_action_filter }}{% endif %}{% if current_user_filter %}&user={{ current_user_filter }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}" 
+       class="btn btn-success">
+        <i class="bi bi-download"></i> Exportar para .txt
+    </a>
+</div>
+
+<!-- Filtros -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-funnel"></i> Filtros de Busca
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <!-- Filtro por Ação -->
+            <div class="col-md-4">
+                <label for="action-filter" class="form-label">Tipo de Ação</label>
+                <select name="action" id="action-filter" class="form-select">
+                    <option value="">Todas as ações</option>
+                    {% for action_code, action_name in action_choices %}
+                        <option value="{{ action_code }}" {% if current_action_filter == action_code %}selected{% endif %}>
+                            {{ action_name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Filtro por Data Início -->
+            <div class="col-md-4">
+                <label for="date-start-filter" class="form-label">Data Início</label>
+                <input type="date" name="date_start" id="date-start-filter" class="form-control" 
+                       value="{{ current_date_start }}">
+            </div>
+
+            <!-- Filtro por Data Fim -->
+            <div class="col-md-4">
+                <label for="date-end-filter" class="form-label">Data Fim</label>
+                <input type="date" name="date_end" id="date-end-filter" class="form-control" 
+                       value="{{ current_date_end }}">
+            </div>
+
+            <!-- Busca na Descrição -->
+            <div class="col-12">
+                <label for="search-filter" class="form-label">Buscar na Descrição</label>
+                <input type="text" name="search" id="search-filter" class="form-control" 
+                       placeholder="Pesquise por palavras-chave" value="{{ current_search }}">
+            </div>
+
+            <!-- Botões -->
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i> Filtrar
+                </button>
+                <a href="{% url 'auth:audit_logs' %}" class="btn btn-secondary">
+                    <i class="bi bi-arrow-counterclockwise"></i> Limpar Filtros
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Logs em Formato de Tabela -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-list-ul"></i> Registros de Auditoria
+            {% if page_obj.paginator.count %}
+                <span class="badge bg-secondary ms-2">{{ page_obj.paginator.count }} registros</span>
+            {% endif %}
+        </h5>
+    </div>
+    <div class="card-body p-0">
+        {% if page_obj %}
+            <div class="accordion" id="logsAccordion">
+                {% for log in page_obj %}
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" 
+                                    data-bs-target="#collapse{{ log.id }}" aria-expanded="false" aria-controls="collapse{{ log.id }}">
+                                <div style="width: 100%;">
+                                    <small class="text-muted me-3">{{ log.timestamp|date:"d/m/Y H:i:s" }}</small>
+                                    <strong class="me-3">{{ log.user.username|default:"Sistema" }}</strong>
+                                    <span class="badge bg-info me-3">{{ log.get_action_display }}</span>
+                                    <span class="text-muted">{{ log.description|truncatewords:8 }}...</span>
+                                </div>
+                            </button>
+                        </h2>
+                        <div id="collapse{{ log.id }}" class="accordion-collapse collapse" data-bs-parent="#logsAccordion">
+                            <div class="accordion-body">
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>Data/Hora:</strong>
+                                        <br>{{ log.timestamp|date:"d/m/Y H:i:s" }}
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Usuário Executor:</strong>
+                                        <br>{{ log.user.username|default:"Sistema" }}
+                                    </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>Tipo de Ação:</strong>
+                                        <br>{{ log.get_action_display }}
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Endereço IP:</strong>
+                                        <br><code>{{ log.ip_address|default:"Não registrado" }}</code>
+                                    </div>
+                                </div>
+
+                                {% if log.target_user %}
+                                    <div class="mb-3">
+                                        <strong>Usuário Afetado:</strong>
+                                        <br>{{ log.target_user.username }}
+                                    </div>
+                                {% endif %}
+
+                                <div class="mb-3">
+                                    <strong>Descrição:</strong>
+                                    <div class="alert alert-info mt-2">
+                                        {{ log.description }}
+                                    </div>
+                                </div>
+
+                                {% if log.changes %}
+                                    <div class="mb-3">
+                                        <strong>Mudanças Realizadas:</strong>
+                                        <div class="changes-list mt-2">
+                                            {% for key, value in log.changes.items %}
+                                                <div class="change-item">
+                                                    <span class="change-key">{{ key }}:</span>
+                                                    {% if value.old_value and value.new_value %}
+                                                        <code class="old-value">'{{ value.old_value }}'</code>
+                                                        <i class="bi bi-arrow-right"></i>
+                                                        <code class="new-value">'{{ value.new_value }}'</code>
+                                                    {% else %}
+                                                        <code>{{ value }}</code>
+                                                    {% endif %}
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                {% endif %}
+
+                                {% if log.user_agent %}
+                                    <div class="mb-3">
+                                        <strong>User Agent (Navegador):</strong>
+                                        <pre style="background: #f8f9fa; padding: 10px; border-radius: 4px; font-size: 0.85rem; max-height: 120px; overflow-y: auto;">{{ log.user_agent }}</pre>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <!-- Paginação -->
+            {% if page_obj.has_other_pages %}
+                <nav aria-label="Paginação" class="mt-4 mb-3">
+                    <ul class="pagination justify-content-center">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page=1{% if current_action_filter %}&action={{ current_action_filter }}{% endif %}{% if current_date_start %}&date_start={{ current_date_start }}{% endif %}{% if current_date_end %}&date_end={{ current_date_end }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}">
+                                    Primeira
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if current_action_filter %}&action={{ current_action_filter }}{% endif %}{% if current_date_start %}&date_start={{ current_date_start }}{% endif %}{% if current_date_end %}&date_end={{ current_date_end }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}">
+                                    Anterior
+                                </a>
+                            </li>
+                        {% endif %}
+
+                        <li class="page-item active">
+                            <span class="page-link">
+                                Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+                            </span>
+                        </li>
+
+                        {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if current_action_filter %}&action={{ current_action_filter }}{% endif %}{% if current_date_start %}&date_start={{ current_date_start }}{% endif %}{% if current_date_end %}&date_end={{ current_date_end }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}">
+                                    Próxima
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if current_action_filter %}&action={{ current_action_filter }}{% endif %}{% if current_date_start %}&date_start={{ current_date_start }}{% endif %}{% if current_date_end %}&date_end={{ current_date_end }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}">
+                                    Última
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="p-5 text-center">
+                <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+                <p class="mt-3 text-muted">Nenhum registro de auditoria encontrado.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.page-header {
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 2px solid #e9ecef;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.page-header h1 {
+    margin-bottom: 0.5rem;
+    color: #2c3e50;
+}
+
+.subtxt {
+    color: #7f8c8d;
+    margin-bottom: 0;
+}
+
+/* Estilos do Accordion */
+.accordion {
+    border: none;
+}
+
+.accordion-item {
+    border: 1px solid #dee2e6;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+}
+
+.accordion-item:first-of-type {
+    border-radius: 6px;
+}
+
+.accordion-item:last-of-type {
+    border-radius: 6px;
+}
+
+.accordion-button {
+    padding: 1rem;
+    font-weight: 500;
+    background-color: #f8f9fa;
+    border: none;
+}
+
+.accordion-button:not(.collapsed) {
+    background-color: #e7f1f5;
+    color: #0056b3;
+    box-shadow: none;
+}
+
+.accordion-button:focus {
+    border-color: #0056b3;
+    box-shadow: 0 0 0 0.25rem rgba(0, 86, 179, 0.25);
+}
+
+.accordion-body {
+    padding: 1.5rem;
+    background-color: #ffffff;
+}
+
+.table thead {
+    background-color: #f8f9fa;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.table tbody tr {
+    border-bottom: 1px solid #dee2e6;
+}
+
+.table tbody tr:hover {
+    background-color: #f8f9fa;
+}
+
+.table td {
+    vertical-align: middle;
+    padding: 12px;
+}
+
+.table code {
+    background-color: #f5f5f5;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-size: 0.85rem;
+}
+
+.badge {
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.change-item {
+    padding: 8px 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.change-item:last-child {
+    border-bottom: none;
+}
+
+.change-key {
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+.old-value {
+    background: #ffe0e0;
+    padding: 2px 5px;
+    border-radius: 3px;
+    color: #c41c1c;
+}
+
+.new-value {
+    background: #e0ffe0;
+    padding: 2px 5px;
+    border-radius: 3px;
+    color: #1c7c1c;
+}
+
+.modal-header {
+    border-bottom: 2px solid #dee2e6;
+}
+
+.modal-body {
+    background-color: #f9f9f9;
+}
+
+.modal-body .row {
+    background: white;
+    padding: 12px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+    border-left: 4px solid #008cba;
+}
+
+.card {
+    border: 1px solid #dee2e6;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+.page-link {
+    text-decoration: none;
+}
+
+.page-link:hover {
+    background-color: #e9ecef;
+    color: #0056b3;
+}
+
+@media (max-width: 768px) {
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .table {
+        font-size: 0.9rem;
+    }
+
+    .table td {
+        padding: 8px;
+    }
+
+    .text-truncate {
+        max-width: 150px !important;
+    }
+}
+</style>
+
+<script>
+// Nothing needed - Accordion está usando Bootstrap nativo sem JavaScript personalizado
+</script>
+{% endblock %}

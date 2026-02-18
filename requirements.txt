@@ -1,0 +1,15 @@
+Django
+django-environ
+psycopg2-binary==2.9.11
+PyMySQL==1.1.2
+mysql-connector-python==8.2.0
+cryptography
+pandas==2.3.3
+openpyxl==3.1.5
+reportlab==4.0.7
+pillow==10.1.0
+sqlparse==0.4.4
+python-dateutil==2.9.0.post0
+pytz
+sqlalchemy==2.0.23
+pyodbc

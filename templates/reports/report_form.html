@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if report %}Editar{% else %}Novo{% endif %} Relatório{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <h1>{% if report %}Editar Relatório{% else %}Novo Relatório{% endif %}</h1>
+
+            <form method="post" class="mt-4">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label class="form-label">{{ form.name.label }}</label>
+                    {{ form.name }}
+                    {% if form.name.errors %}
+                        <small class="text-danger d-block">{{ form.name.errors }}</small>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">{{ form.connection.label }}</label>
+                    {{ form.connection }}
+                    {% if form.connection.errors %}
+                        <small class="text-danger d-block">{{ form.connection.errors }}</small>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">{{ form.sql_query.label }}</label>
+                    {{ form.sql_query }}
+                    <small class="text-muted d-block">{{ form.sql_query.help_text|safe }}</small>
+                    {% if form.sql_query.errors %}
+                        <small class="text-danger d-block">{{ form.sql_query.errors }}</small>
+                    {% endif %}
+                </div>
+
+                <!-- Alertas de teste -->
+                <div id="test-success-alert" class="alert alert-success d-none" role="alert">
+                    <strong>✓ Sucesso!</strong> Query SQL testada com sucesso. Você pode salvar agora.
+                </div>
+                <div id="test-error-alert" class="alert alert-danger d-none" role="alert">
+                    <strong>✗ Erro!</strong> <span id="error-message"></span>
+                </div>
+
+                <!-- Preview dos dados -->
+                <div id="preview-container" class="d-none mt-4">
+                    <div class="card">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0">📊 Preview dos Dados (Primeiras 20 linhas)</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table id="preview-table" class="table table-sm table-bordered">
+                                </table>
+                            </div>
+                            <small class="text-muted d-block mt-2">
+                                <strong id="row-count"></strong>
+                            </small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">{{ form.output_format.label }}</label>
+                    {{ form.output_format }}
+                    {% if form.output_format.errors %}
+                        <small class="text-danger d-block">{{ form.output_format.errors }}</small>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" id="test-btn" class="btn btn-info">
+                        <span id="test-spinner" class="spinner-border spinner-border-sm d-none me-2" role="status" aria-hidden="true"></span>
+                        🧪 Testar SQL
+                    </button>
+                    <button type="submit" id="save-btn" class="btn btn-primary" disabled>Salvar Relatório</button>
+                    <a href="{% url 'reports:list' %}" class="btn btn-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const testBtn = document.getElementById('test-btn');
+    const saveBtn = document.getElementById('save-btn');
+    const successAlert = document.getElementById('test-success-alert');
+    const errorAlert = document.getElementById('test-error-alert');
+    const errorMessage = document.getElementById('error-message');
+    const testSpinner = document.getElementById('test-spinner');
+    const previewContainer = document.getElementById('preview-container');
+    const previewTable = document.getElementById('preview-table');
+    const rowCount = document.getElementById('row-count');
+    
+    testBtn.addEventListener('click', async function(e) {
+        e.preventDefault();
+        
+        // Obter valores do formulário
+        const connectionId = document.querySelector('select[name="connection"]').value;
+        const sqlQuery = document.querySelector('textarea[name="sql_query"]').value;
+        
+        // Validar se os campos obrigatórios estão preenchidos
+        if (!connectionId || !sqlQuery) {
+            errorMessage.textContent = 'Preencha a conexão e a query SQL.';
+            errorAlert.classList.remove('d-none');
+            successAlert.classList.add('d-none');
+            previewContainer.classList.add('d-none');
+            return;
+        }
+        
+        // Mostrar spinner
+        testSpinner.classList.remove('d-none');
+        testBtn.disabled = true;
+        
+        try {
+            const response = await fetch('{% url "reports:test_sql" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                },
+                body: JSON.stringify({
+                    connection_id: connectionId,
+                    sql_query: sqlQuery,
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok && data.success) {
+                // Sucesso
+                successAlert.classList.remove('d-none');
+                errorAlert.classList.add('d-none');
+                saveBtn.disabled = false;
+                testBtn.classList.add('btn-success');
+                testBtn.classList.remove('btn-info');
+                testBtn.textContent = '✓ SQL Validado';
+                
+                // Exibir preview
+                renderPreview(data.columns, data.rows, data.row_count);
+                previewContainer.classList.remove('d-none');
+            } else {
+                // Erro
+                errorMessage.textContent = data.error || 'Erro ao executar a query.';
+                errorAlert.classList.remove('d-none');
+                successAlert.classList.add('d-none');
+                previewContainer.classList.add('d-none');
+                saveBtn.disabled = true;
+                testBtn.classList.remove('btn-success');
+                testBtn.classList.add('btn-info');
+                testBtn.textContent = '🧪 Testar SQL';
+            }
+        } catch (error) {
+            errorMessage.textContent = 'Erro na requisição: ' + error.message;
+            errorAlert.classList.remove('d-none');
+            successAlert.classList.add('d-none');
+            previewContainer.classList.add('d-none');
+            saveBtn.disabled = true;
+        } finally {
+            testSpinner.classList.add('d-none');
+            testBtn.disabled = false;
+        }
+    });
+    
+    // Função para renderizar preview
+    function renderPreview(columns, rows, totalRows) {
+        previewTable.innerHTML = '';
+        
+        // Cabeçalho
+        const thead = document.createElement('thead');
+        const headerRow = document.createElement('tr');
+        headerRow.className = 'table-dark';
+        
+        columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headerRow.appendChild(th);
+        });
+        
+        thead.appendChild(headerRow);
+        previewTable.appendChild(thead);
+        
+        // Corpo
+        const tbody = document.createElement('tbody');
+        rows.forEach(row => {
+            const tr = document.createElement('tr');
+            columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = row[col] !== null ? row[col] : '(null)';
+                td.style.maxWidth = '200px';
+                td.style.overflow = 'hidden';
+                td.style.textOverflow = 'ellipsis';
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+        
+        previewTable.appendChild(tbody);
+        
+        // Contagem
+        rowCount.textContent = `Mostrando ${rows.length} de ${totalRows} registro(s)`;
+    }
+});
+</script>
+
+{% endblock %}
